@@ -47,7 +47,15 @@ In `%LOCALAPPDATA%\SideMapApp\`: `settings.json` (`GamePath`, `Monitor`, `Window
 - `dotnet build -c Release`
 - `dotnet test`. With `set SIDEMAP_GAME_TEST=1`, it also builds the maps from the installed game.
 - `SideMap.exe --render <map> <zoom> <x> <y> <file.png>` saves one view, no game needed.
-- A release: `dotnet publish src/SideMapApp -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true` makes one `SideMap.exe` with .NET inside. Zip it with `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and this README.
+
+## Release
+
+1. Bump `<Version>` in `src/SideMapApp/SideMapApp.csproj`. Commit and push.
+2. Tag it, with what changed as the message, and push the tag: `git tag -a v0.2.0 -m "What changed"`, then `git push origin v0.2.0`.
+
+The Release workflow (`.github/workflows/release.yml`) checks the tag matches the version, runs the tests, builds one `SideMap.exe` with .NET inside, zips it with `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and this README, and publishes a release with the tag's message as its notes. Run it by hand (Actions, Release, Run workflow) to build without releasing; the zip is kept on the run.
+
+A change to the strip's layout (`Strip.Version` here, `VERSION` in the addon) needs a release of both together, and both notes say to update both.
 
 ## License
 

@@ -1,0 +1,80 @@
+# Publishes a release when a version tag is pushed (git tag -a v1.2.0 -m "what changed" && git push origin v1.2.0):
+# checks the tag matches <Version> in the csproj, runs the tests, builds one self-contained SideMap.exe, zips it with
+# the license, the third-party notices and the README, and attaches it to a GitHub release whose notes are the tag's
+# message. Run it by hand (Actions > Release > Run workflow) to test and build without releasing: the zip is kept on
+# the run instead.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version and notes
+        id: version
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/SideMapApp/SideMapApp.csproj)
+          strip=$(sed -n 's/.*const int Version = \([0-9]*\);.*/\1/p' src/SideMapApp/Strip.cs)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          [ "$GITHUB_REF_TYPE" = tag ] || exit 0
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match <Version>$version</Version> in SideMapApp.csproj"; exit 1
+          fi
+          # (checkout may leave the tag without its message: fetch the tag itself)
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          if [ "$(git cat-file -t "$GITHUB_REF_NAME")" != tag ]; then
+            echo "::error::$GITHUB_REF_NAME has no message for the notes: tag with git tag -a"; exit 1
+          fi
+          git tag -l --format='%(contents)' "$GITHUB_REF_NAME" > notes.md
+          {
+            echo
+            echo "Unzip anywhere and run \`SideMap.exe\`: .NET is built in. Needs the SideMap addon (https://github.com/slgoodrich-dev/SideMap/releases), a release that draws strip version $strip."
+            echo
+            echo "Not made or approved by Blizzard Entertainment."
+          } >> notes.md
+
+      - name: Test
+        run: dotnet test
+
+      - name: Build
+        run: >
+          dotnet publish src/SideMapApp -c Release -r win-x64 --self-contained -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory zip | Out-Null
+          Copy-Item publish/SideMap.exe, LICENSE.txt, THIRD-PARTY-NOTICES.txt, README.md zip/
+          Compress-Archive -Path zip/* -DestinationPath "SideMapApp-${{ steps.version.outputs.version }}-win-x64.zip"
+          [IO.Compression.ZipFile]::OpenRead("$PWD/SideMapApp-${{ steps.version.outputs.version }}-win-x64.zip").Entries.FullName
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" "SideMapApp-${{ steps.version.outputs.version }}-win-x64.zip"
+          --verify-tag --title "SideMap app ${{ steps.version.outputs.version }}" --notes-file notes.md
+
+      - name: Keep the zip
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: SideMapApp-${{ steps.version.outputs.version }}-win-x64
+          path: SideMapApp-*.zip
