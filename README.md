@@ -4,12 +4,12 @@ Draws your WoW: Forever map on a side monitor while the game stays fullscreen. W
 
 ## How it works
 
-An addon can't talk to another program, but it can draw. The SideMap addon (`../SideMap`) draws its data as a strip of colored blocks along the top edge of the screen, ten times a second. The app reads the strip off the screen thirty times a second, like a screen recorder. No memory reading, no input. The layout is in the addon's README.
+An addon can't talk to another program, but it can draw. The SideMap addon (github.com/slgoodrich-dev/SideMap) draws its data as a strip of colored blocks along the top edge of the screen, ten times a second. The app reads the strip off the screen thirty times a second, like a screen recorder. No memory reading, no input. The layout is in the addon's README.
 
 ## Use
 
-1. Install the SideMap addon and log in.
-2. Run `src/SideMapApp/bin/Release/net9.0-windows/SideMap.exe`.
+1. Install the SideMap addon: unzip its release into `World of Warcraft\_forever_\Interface\AddOns`. Log in.
+2. Unzip this app's release anywhere and run `SideMap.exe`. Built from source, it's in `src/SideMapApp/bin/Release/net10.0-windows/`.
 
 The window follows you. Browsing stops that; **Back to me**, middle-click, or 30 s with the mouse away brings it back.
 
@@ -47,6 +47,7 @@ In `%LOCALAPPDATA%\SideMapApp\`: `settings.json` (`GamePath`, `Monitor`, `Window
 - `dotnet build -c Release`
 - `dotnet test`. With `set SIDEMAP_GAME_TEST=1`, it also builds the maps from the installed game.
 - `SideMap.exe --render <map> <zoom> <x> <y> <file.png>` saves one view, no game needed.
+- A release: `dotnet publish src/SideMapApp -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true` makes one `SideMap.exe` with .NET inside. Zip it with `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and this README.
 
 ## License
 
