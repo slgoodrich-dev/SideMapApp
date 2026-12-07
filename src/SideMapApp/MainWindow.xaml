@@ -1,0 +1,163 @@
+<Window x:Class="SideMapApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SideMap" MinWidth="320" MinHeight="260"
+        Background="#0D0D0F" Foreground="#E6E6E6" FontFamily="Segoe UI">
+    <!-- Colors follow DESIGN-PATTERN.md: GROUND #0D0D0F, BORDER #404045, TEXT #E6E6E6, DIM #8C8C8C, accent gold. -->
+    <Window.Resources>
+        <!-- A plain text button: the breadcrumbs, their lists, and Back to me. -->
+        <Style x:Key="Flat" TargetType="Button">
+            <Setter Property="Foreground" Value="#E6E6E6"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="Padding" Value="4,1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Back" Background="{TemplateBinding Background}" BorderThickness="1"
+                                BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="3" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="#26262B"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DarkMenu" TargetType="ContextMenu">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContextMenu">
+                        <Border Background="#16161A" BorderBrush="#404045" BorderThickness="1" Padding="0,4">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="600">
+                                <StackPanel IsItemsHost="True"/>
+                            </ScrollViewer>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DarkItem" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="#E6E6E6"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Border x:Name="Back" Background="Transparent" Padding="12,4">
+                            <ContentPresenter ContentSource="Header"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter TargetName="Back" Property="Background" Value="#26262B"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" BorderBrush="#404045" BorderThickness="0,0,0,1" Padding="16,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock x:Name="ZoneName" Text="SideMap" FontSize="22" FontWeight="SemiBold" Foreground="#FFD24D"/>
+                    <!-- The way down to this map, each step a button, with a list of what's under it. -->
+                    <WrapPanel x:Name="Crumbs" Margin="-4,2,0,0" TextBlock.FontSize="13"/>
+                    <TextBlock x:Name="Detail" Margin="0,2,0,0" FontSize="14" Text=" "/>
+                    <TextBlock x:Name="Status" Margin="0,2,0,0" FontSize="12" Foreground="#8C8C8C" Text="Starting"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" VerticalAlignment="Top">
+                    <Button x:Name="BackToMe" Style="{StaticResource Flat}" Content="Back to me" HorizontalAlignment="Right"
+                            Padding="12,5" FontSize="14" Foreground="#FFD24D" BorderBrush="#404045" Visibility="Collapsed"/>
+                    <!-- What's under the mouse, as OpenMap's coordinates bar and hover label: the zone, its levels
+                         for you, the spot's coordinates, and the zone's fishing. -->
+                    <TextBlock x:Name="Pointer" Margin="0,4,0,0" FontSize="14" TextAlignment="Right"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- The map fits the space left, whatever shape the window is, keeping its own shape. Zoom and pan move the
+             map inside that space. -->
+        <Viewbox x:Name="MapBox" Grid.Row="1" Stretch="Uniform" VerticalAlignment="Top" ClipToBounds="True">
+            <Canvas x:Name="MapCanvas" Width="1002" Height="668">
+                <Canvas.RenderTransform>
+                    <MatrixTransform x:Name="ZoomTransform"/>
+                </Canvas.RenderTransform>
+                <!-- With OpenMap's art, the ground under its tiles as OpenMap draws it: the sea chart, the sea, the
+                     world and continent art, the land. In world units, laid over the shown map. -->
+                <Canvas x:Name="GroundLayer" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"
+                        Visibility="Collapsed"/>
+                <!-- The map's own art: hidden under OpenMap's (it still takes the mouse). -->
+                <Image x:Name="MapImage" Width="1002" Height="668" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <!-- OpenMap's zone tiles. -->
+                <Canvas x:Name="TileLayer" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"
+                        RenderOptions.EdgeMode="Aliased"/>
+                <!-- The cities' own maps again, over the tiles, cut to the city and fading in as the view closes on
+                     them, as OpenMap draws them. Then the cities' name banners, which OpenMap takes off the zones' art
+                     and draws over its tiles, fading out as their city fades in. -->
+                <Canvas x:Name="CityTopLayer" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <!-- The game's own minimap over the art and the cities, as OpenMap blends it in: in world units. -->
+                <Canvas x:Name="MinimapLayer" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"
+                        RenderOptions.EdgeMode="Aliased" Visibility="Collapsed"/>
+                <!-- OpenMap's fog over the land you haven't explored yet, darkened as OpenMap's "dim" does. -->
+                <Canvas x:Name="FogLayer" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <!-- The caves and dungeon entrances surfacing as you zoom onto one, as OpenMap draws them: in world units. -->
+                <Canvas x:Name="CaveLayer" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"
+                        Visibility="Collapsed"/>
+                <Canvas x:Name="BannerLayer" IsHitTestVisible="False" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <!-- With OpenMap's art, the continents' and seas' names it letters, in world units like the ground. -->
+                <Canvas x:Name="NameLayer" IsHitTestVisible="False" Visibility="Collapsed"/>
+                <Canvas x:Name="HighlightLayer" IsHitTestVisible="False"/>
+                <Canvas x:Name="PinLayer" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <!-- The player arrow, pointing up (north) before it turns, around its own center: Blizzard's map
+                     arrow once it's read from the game's files, a drawn one until then. -->
+                <Canvas x:Name="Arrow" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Canvas.RenderTransform>
+                        <TransformGroup>
+                            <ScaleTransform x:Name="ArrowScale"/>
+                            <RotateTransform x:Name="ArrowTurn"/>
+                            <TranslateTransform x:Name="ArrowAt"/>
+                        </TransformGroup>
+                    </Canvas.RenderTransform>
+                    <Path x:Name="ArrowDrawn" Fill="#FFD24D" Stroke="#000000" StrokeThickness="1.5" StrokeLineJoin="Round"
+                          Data="M 0,-13 L 9,11 L 0,6 L -9,11 Z"/>
+                    <Image x:Name="ArrowPicture" Width="28" Height="28" Canvas.Left="-14" Canvas.Top="-14"
+                           Visibility="Collapsed" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Canvas>
+            </Canvas>
+        </Viewbox>
+
+        <!-- In a dungeon, ForeverDungeonJournal's map of it in place of the world's (the game has none on Forever): the
+             floor, the journal's patches, its bosses and entrance, and a tab for each floor. -->
+        <Grid x:Name="DungeonBox" Grid.Row="1" Visibility="Collapsed" Background="Transparent">
+            <Viewbox Stretch="Uniform" VerticalAlignment="Top">
+                <Canvas x:Name="DungeonCanvas" Width="1002" Height="668" ClipToBounds="True"
+                        RenderOptions.BitmapScalingMode="HighQuality"/>
+            </Viewbox>
+            <WrapPanel x:Name="DungeonFloors" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8"/>
+        </Grid>
+
+        <!-- The tip for what's under the mouse, at the window's own scale so the text stays readable. -->
+        <Canvas x:Name="TipSpace" Grid.Row="1" IsHitTestVisible="False" ClipToBounds="True">
+            <Border x:Name="TipBox" Visibility="Collapsed" MaxWidth="460" Padding="10,6"
+                    Background="#F20D0D0F" BorderBrush="#404045" BorderThickness="1" CornerRadius="3">
+                <StackPanel x:Name="TipList" TextBlock.FontSize="14"/>
+            </Border>
+        </Canvas>
+    </Grid>
+</Window>
