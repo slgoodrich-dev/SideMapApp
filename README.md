@@ -50,12 +50,7 @@ In `%LOCALAPPDATA%\SideMapApp\`: `settings.json` (`GamePath`, `Monitor`, `Window
 
 ## Release
 
-1. Bump `<Version>` in `src/SideMapApp/SideMapApp.csproj`. Commit and push.
-2. Tag it, with what changed as the message, and push the tag: `git tag -a v0.2.0 -m "What changed"`, then `git push origin v0.2.0`.
-
-The Release workflow (`.github/workflows/release.yml`) checks the tag matches the version, runs the tests, builds one `SideMap.exe` with .NET inside, zips it with `LICENSE.txt`, `THIRD-PARTY-NOTICES.txt` and this README, and publishes a release with the tag's message as its notes. Run it by hand (Actions, Release, Run workflow) to build without releasing; the zip is kept on the run.
-
-A change to the strip's layout (`Strip.Version` here, `VERSION` in the addon) needs a release of both together, and both notes say to update both.
+See `RELEASING.md`.
 
 ## License
 
@@ -64,6 +59,6 @@ MIT. Built on others' work, whose licenses are in `THIRD-PARTY-NOTICES.txt`:
 - **OpenMap** (MIT): `OpenMapGround.cs` and `OpenMapClose.cs` are translated from its `Map/Stitch.lua`, `Map/Chart.lua` and `Map/Close.lua`; dungeon entrances and docks are found after its `tools/map-data/build.py`, and `Places.cs` has its lists of Forever's own dungeons and sailings. Its art is copied from your install.
 - **Blizzard**: map art, minimap pictures, the arrow and the font.
 - **Questie** and **HandyNotes' plugins**: pins through the addon, and their pictures.
-- **EllesmereUI**: doors, docks, trams, portals and zone exits, read from `EllesmereUIForeverEssentials_MapTravelData.lua` in your install. Its license reserves all rights, so none of its data is in this repo, tests included.
+- **EllesmereUI**: doors, docks, trams, portals and zone exits, read from `EllesmereUIForeverEssentials_MapTravelData.lua` in your install. Its license reserves all rights, so none of its data is in this repo.
 - **ForeverDungeonJournal**: dungeon maps through the addon, its pictures and patches.
 - **wowdev**: `vendor/TACTSharp` (MIT, see `VENDORED.md`), DBCD and BLPSharp (MIT, NuGet) and WoWDBDefs (BSD-3-Clause code; its definitions, CC BY-SA 4.0, are downloaded while the app runs). BLPSharp uses TinyBCSharp (MIT).
