@@ -367,6 +367,20 @@ public class PinBoardTests
     }
 
     [Fact]
+    public void AListThatEmptiesSaysSo()
+    {
+        // The dungeon you're in: out of it, the addon sends the same set with no tips, and the window drops its map
+        var board = new PinBoard();
+        var name = new byte[40];
+        "dungeon The Deadmines"u8.CopyTo(name);
+        board.Add(new Slot(new PinPacket(65531, 7, 65535, 0, []), new TipPacket(7, 0, 1, 0, true, 0, name)));
+        Assert.Equal(["dungeon The Deadmines"], board.Tips(65531));
+        Assert.Equal((65531, false, true),
+            board.Add(new Slot(new PinPacket(65531, 7, 65535, 0, []), new TipPacket(7, 0, 0, 0, true, 0, new byte[40]))));
+        Assert.Empty(board.Tips(65531));
+    }
+
+    [Fact]
     public void AnUpdateAboutNoMapIsIgnored() =>
         Assert.Equal((0, false, false), new PinBoard().Add(About(0, 1, 0.5)));
 }
@@ -493,8 +507,11 @@ public class TipCollectorTests
         Assert.Equal(["q:mstone", null], c.All(1));
         Assert.True(c.Add(Parts(1, "f:133634", count: 2, size: 40)[0], 1));
         Assert.Equal(["q:mstone", "f:133634"], c.All(1));
-        c.Add(Parts(0, "q:mstone", count: 1, size: 40)[0], 1); // and one that shrinks drops what's past its end
+        // and one that shrinks drops what's past its end, which is news too: a switch turned off, the dungeon you left
+        Assert.True(c.Add(Parts(0, "q:mstone", count: 1, size: 40)[0], 1));
         Assert.Equal(["q:mstone"], c.All(1));
+        Assert.True(c.Add(new TipPacket(1, 0, 0, 0, true, 0, new byte[40]), 1));
+        Assert.Empty(c.All(1));
     }
 
     [Fact]

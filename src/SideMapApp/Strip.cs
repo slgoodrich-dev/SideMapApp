@@ -308,7 +308,8 @@ public sealed class OnePerSpot
 /// changed ones first, in 8-byte steps: a tip is whole once the piece with its end and every step before it are in.
 /// Tips belong to a pin set, since its pins carry their numbers, so the set on show keeps its tips while the next set's
 /// arrive. A tip keeps its old text until all of its new text is in. A list that grows or shrinks under the same set
-/// (pictures, explored land) keeps the tips it has.
+/// (pictures, explored land) keeps the tips it has; one that shrinks, or empties (the dungeon you left), drops what's
+/// past its end.
 /// </summary>
 public sealed class TipCollector
 {
@@ -341,24 +342,27 @@ public sealed class TipCollector
 
     /// <summary>
     /// Takes one update's tip piece; <paramref name="shownSet"/> is the pin set on show, whose tips stay. True when a
-    /// tip has just come in whole.
+    /// tip has just come in whole, or the list shrank.
     /// </summary>
     public bool Add(TipPacket packet, int? shownSet)
     {
         foreach (var old in sets.Keys.Where(s => s != packet.PinSet && s != shownSet).ToList()) sets.Remove(old);
-        if (packet.Count == 0 || packet.Index >= packet.Count) return false;
-        if (!sets.TryGetValue(packet.PinSet, out var table)) sets[packet.PinSet] = table = new Table(packet.Count);
+        sets.TryGetValue(packet.PinSet, out var table);
+        bool shrank = table?.Texts.Length > packet.Count;
+        if (shrank) table!.Resize(packet.Count);
+        if (packet.Count == 0 || packet.Index >= packet.Count) return shrank;
+        if (table == null) sets[packet.PinSet] = table = new Table(packet.Count);
         else if (table.Texts.Length != packet.Count) table.Resize(packet.Count);
 
         int i = packet.Index;
-        if (table.Stamps[i] == packet.Stamp) return false; // have it
+        if (table.Stamps[i] == packet.Stamp) return shrank; // have it
         if (!table.Arriving.TryGetValue(i, out var arriving) || arriving.Stamp != packet.Stamp)
             table.Arriving[i] = arriving = new Arriving(packet.Stamp);
         int first = packet.Offset / Step, steps = packet.Chunk.Length / Step;
         for (int k = 0; k < steps; k++) arriving.Steps[first + k] = packet.Chunk[(k * Step)..((k + 1) * Step)];
         if (packet.Last) arriving.Total = Math.Min(arriving.Total, first + steps);
         if (arriving.Total == int.MaxValue || Enumerable.Range(0, arriving.Total).Any(s => !arriving.Steps.ContainsKey(s)))
-            return false;
+            return shrank;
 
         var bytes = Enumerable.Range(0, arriving.Total).SelectMany(s => arriving.Steps[s]).ToArray();
         int length = bytes.Length;
