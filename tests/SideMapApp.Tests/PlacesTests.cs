@@ -155,6 +155,25 @@ public class EllesmereTravelTests
         Assert.Equal(0.255, exits[0].Y, 9);
     }
 
+    [Fact]
+    public void TheRoadBetweenUngoroAndTanarisIsWhereItIsInGame()
+    {
+        var exits = EllesmereTravel.Exits("""
+            exits = {
+                [1446] = { {51.0,21.0,1441}, {31.7,28.5,1449} },
+                [1449] = { {79.5,49.5,1446}, {29.0,22.5,1451} },
+            },
+            instances = {
+            """);
+        var ungoro = exits.Single(e => e.Map == 1449 && e.To == 1446);
+        var tanaris = exits.Single(e => e.Map == 1446 && e.To == 1449);
+        var silithus = exits.Single(e => e.Map == 1449 && e.To == 1451);
+        Assert.Equal((0.715, 0.77), (ungoro.X, ungoro.Y));
+        Assert.Equal((0.271, 0.575), (tanaris.X, tanaris.Y));
+        Assert.Equal(0.29, silithus.X, 9); // the rest as Ellesmere has them
+        Assert.Equal(0.225, silithus.Y, 9);
+    }
+
     static readonly List<Instance> Catalog =
     [
         new("Uldaman", false, 41, 51, 70),

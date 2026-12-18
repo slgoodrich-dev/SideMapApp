@@ -66,13 +66,26 @@ public static partial class EllesmereTravel
         return end < 0 ? lua[start..] : lua[start..end];
     }
 
+    // Exits Ellesmere has in the wrong place, by zone and where the road leads, at the spot found in game: the road
+    // between Un'Goro and Tanaris leaves Un'Goro at 71.5, 77, not in the cliffs at 79.5, 49.5, and Tanaris at 27.1,
+    // 57.5, not 31.7, 28.5.
+    static readonly Dictionary<(int Map, int To), (double X, double Y)> Moved = new()
+    {
+        [(1449, 1446)] = (0.715, 0.77),
+        [(1446, 1449)] = (0.271, 0.575),
+    };
+
     public static List<Exit> Exits(string lua)
     {
         var exits = new List<Exit>();
         foreach (Match zone in ZoneEntry().Matches(Block(lua, "exits", "instances")))
             foreach (Match exit in ExitEntry().Matches(zone.Groups[2].Value))
-                exits.Add(new Exit(int.Parse(zone.Groups[1].Value), Number(exit.Groups[1]) / 100, Number(exit.Groups[2]) / 100,
-                    int.Parse(exit.Groups[3].Value)));
+            {
+                int map = int.Parse(zone.Groups[1].Value), to = int.Parse(exit.Groups[3].Value);
+                var (x, y) = Moved.TryGetValue((map, to), out var at) ? at
+                    : (Number(exit.Groups[1]) / 100, Number(exit.Groups[2]) / 100);
+                exits.Add(new Exit(map, x, y, to));
+            }
         return exits;
     }
 
